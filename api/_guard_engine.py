@@ -13,6 +13,7 @@ Detects:
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import posixpath
@@ -204,14 +205,80 @@ def get_tracked_files() -> list[str]:
     return [p for p in raw.split("\0") if p]
 
 
+def load_ignore_patterns(ignore_file: str = ".agentruleguardignore") -> list[str]:
+    if not os.path.isfile(ignore_file):
+        return []
+    patterns: list[str] = []
+    with open(ignore_file, "r", encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            patterns.append(line)
+    return patterns
+
+
+def is_path_ignored(path: str, patterns: list[str]) -> bool:
+    norm = posixpath.normpath(path)
+    for pat in patterns:
+        p = pat.rstrip("/")
+        if fnmatch.fnmatch(norm, pat) or fnmatch.fnmatch(norm, p) or norm.startswith(p + "/"):
+            return True
+    return False
+
+
+def get_changed_files() -> list[str] | None:
+    """Return files changed in the current PR/branch vs base ref, or None if unavailable."""
+    head_proc = subprocess.run(
+        ["git", "rev-parse", "--verify", "--quiet", "HEAD"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        check=False,
+    )
+    head_sha = head_proc.stdout.strip() if head_proc.returncode == 0 else ""
+
+    for base in ("origin/main", "origin/master", "main", "master", "HEAD~1"):
+        check = subprocess.run(
+            ["git", "rev-parse", "--verify", "--quiet", base],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+        if check.returncode == 0:
+            base_sha = check.stdout.strip()
+            if head_sha and base_sha == head_sha and base != "HEAD~1":
+                continue
+            proc = subprocess.run(
+                ["git", "diff", "--name-only", "-z", f"{base}...HEAD"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            if proc.returncode == 0:
+                raw = proc.stdout.decode("utf-8", errors="surrogateescape")
+                return [p for p in raw.split("\0") if p]
+    return None
+
+
 def is_ignored(line: str, rule_id: str) -> bool:
-    m = re.search(r"agent-rule-guard:\s*ignore(?:\s+([A-Z0-9,\s]+))?", line, re.IGNORECASE)
+    m = re.search(r"agent-?rule-?guard:\s*ignore(?:\s+([A-Z0-9,\s]+))?", line, re.IGNORECASE)
     if not m:
         return False
     if not m.group(1):
-        return True
+        # Never allow a blanket ignore to silently suppress ARG001 invisible Unicode smuggling.
+        return rule_id.upper() != "ARG001"
     codes = {c.strip().upper() for c in re.split(r"[,\s]+", m.group(1)) if c.strip()}
     return rule_id.upper() in codes
+
+
+def is_line_suppressed(lines: list[str], line_no: int, rule_id: str) -> bool:
+    if 1 <= line_no <= len(lines) and is_ignored(lines[line_no - 1], rule_id):
+        return True
+    if 2 <= line_no <= len(lines) and is_ignored(lines[line_no - 2], rule_id):
+        return True
+    return False
 
 
 def decode_tag_chars(chars: Iterable[int]) -> str:
@@ -521,16 +588,31 @@ def scan_text_content(path: str, content: str) -> list[Finding]:
     findings.extend(scan_html_comment_smuggling(path, content, lines))
     if is_mcp_json_file(path):
         findings.extend(scan_mcp_json(path, content, lines))
-    return findings
+    return [f for f in findings if not is_line_suppressed(lines, f.line, f.rule)]
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="AgentRuleGuard — zero-network AI agent & MCP security scanner.")
     parser.add_argument("--format", choices=["chainguard", "json"], default="chainguard", help="Output format.")
+    parser.add_argument(
+        "--changed-only",
+        action="store_true",
+        help="Scan only tracked files changed relative to the base branch (falls back to all tracked files).",
+    )
     args = parser.parse_args(argv)
 
     tracked = get_tracked_files()
-    targets = [p for p in tracked if is_target_file(p) and os.path.isfile(p)]
+    if args.changed_only:
+        changed = get_changed_files()
+        if changed is not None:
+            changed_set = set(changed)
+            tracked = [p for p in tracked if p in changed_set]
+
+    ignore_patterns = load_ignore_patterns()
+    targets = [
+        p for p in tracked
+        if is_target_file(p) and os.path.isfile(p) and not is_path_ignored(p, ignore_patterns)
+    ]
 
     if not targets:
         if args.format == "json":

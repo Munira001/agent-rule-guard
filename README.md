@@ -53,7 +53,9 @@ chainctl checks validate .
 - **Clean skip path:** If a repository has no AI agent or MCP files, the check prints a skipped summary and exits `0`.
 - **Zero network egress:** Runs completely offline using only `[bash, git, python3]` from Wolfi.
 - **Advisory vs. required mode:** By default, findings fail the PR so unsafe rules cannot merge. Add `advisory: true` under `checks.agent-rule-guard` in `.chainguard/ci/agent-rule-guard.yaml` to report annotations without blocking merges.
-- **Inline allowlist:** Documented security fixtures can opt out on a specific line with `agent-rule-guard: ignore ARG004`.
+- **Inline allowlist:** Documented security fixtures can opt out on a specific line or preceding line with `agentruleguard: ignore ARG002` (or `agent-rule-guard: ignore ARG004`). Blanket ignores never suppress `ARG001` invisible Unicode attacks unless `ARG001` is named explicitly.
+- **Ignore file (`.agentruleguardignore`):** Add glob patterns (one per line, e.g. `fixtures/*`) in `.agentruleguardignore` to exclude intentional red-team test files cleanly.
+- **Incremental PR-diff mode (`--changed-only`):** Pass `--changed-only` in `.chainguard/ci/agent-rule-guard.yaml` to scan only files touched in the current PR relative to the base branch (falling back to all tracked files if no base ref exists).
 
 ## Local verification
 
@@ -61,9 +63,11 @@ Run the scanner directly in any git repository:
 
 ```bash
 python3 .chainguard/scripts/agent_rule_guard.py
+# Or scan only files changed in the current PR/branch:
+python3 .chainguard/scripts/agent_rule_guard.py --changed-only
 ```
 
-Run the test suite (clean repo, empty skip path, all 5 attack rules, and cross-repo reuse):
+Run the test suite (clean repo, empty skip path, all 6 attack rules, inline suppressions, `.agentruleguardignore`, `--changed-only`, and cross-repo reuse):
 
 ```bash
 python3 -m unittest discover -s tests -v
