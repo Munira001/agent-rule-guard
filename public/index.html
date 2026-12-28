@@ -1439,6 +1439,25 @@ checks:
         }
 
         drawStauntonKing(px, py, tile * 0.62 * k.depth, fill, stroke, rim, glow, tilt);
+
+        // Subtle luxury "CHECKMATE" crown-ring pulse when a crimson King settles on its square
+        if (k.side === "red" && k.prog > 0.68) {
+          const settle = (k.prog - 0.68) / 0.32;
+          const alpha = Math.sin(settle * Math.PI) * (dark ? 0.42 : 0.32);
+          const ringR = tile * (0.34 + settle * 0.32);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(x1, y1, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(220, 38, 38, ${alpha.toFixed(3)})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          ctx.font = '600 9.5px "JetBrains Mono", monospace';
+          ctx.textAlign = "center";
+          ctx.fillStyle = `rgba(220, 38, 38, ${(alpha * 1.25).toFixed(3)})`;
+          ctx.fillText("CHECKMATE", x1, y1 + tile * 0.44);
+          ctx.restore();
+        }
       });
 
       requestAnimationFrame(drawMotion);
