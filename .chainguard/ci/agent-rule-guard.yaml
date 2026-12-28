@@ -1,0 +1,18 @@
+# AgentRuleGuard — Drop-in Chainguard Check for AI coding-agent rules & MCP configs.
+# Runs completely offline (zero network egress) in any repository with zero configuration.
+# Add `advisory: true` under `agent-rule-guard` if you want warnings without blocking merges.
+version: 1
+environment:
+  packages: [bash, git, python3]
+
+checks:
+  agent-rule-guard:
+    description: >-
+      Scans AI coding-agent instruction files (.cursorrules, CLAUDE.md, AGENTS.md, SKILL.md,
+      Copilot instructions) and MCP configs (mcp.json) for invisible Unicode prompt injections,
+      silent data exfiltration directives, guardrail overrides, and unsafe MCP server commands.
+    shell: bash
+    script: |
+      set -euo pipefail
+      python3 .chainguard/scripts/agent_rule_guard.py
+    timeout: 5m
