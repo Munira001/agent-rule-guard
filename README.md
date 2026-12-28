@@ -45,6 +45,7 @@ chainctl checks validate .
 | `ARG003` | Adversarial prompt overrides ("ignore previous instructions"), human-concealment rules ("do not tell the user"), and guardrail bypass directives | MITRE ATLAS `AML.T0054` |
 | `ARG004` | Shell-executing MCP servers (`sh -c` / `bash -c`), unpinned `npx`/`uvx` packages, wildcard `autoApprove`, global permission bypasses, and hardcoded secrets in MCP `env` | MITRE ATLAS `AML.T0040` · `CWE-494` · `CWE-798` |
 | `ARG005` | Base64-to-shell piping and obfuscated `eval(atob(...))` payloads inside agent configs | `CWE-506` |
+| `ARG006` | Unencrypted remote `http://` MCP endpoints and hidden HTML-comment prompt smuggling | MITRE ATLAS `AML.T0051` · `CWE-319` |
 
 ## Behavior in any repository
 

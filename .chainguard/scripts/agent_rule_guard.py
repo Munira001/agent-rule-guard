@@ -7,17 +7,19 @@ Detects:
   ARG003  Guardrail override & human-concealment instructions (AML.T0054)
   ARG004  Dangerous MCP server commands, unpinned npx/uvx, wildcard auto-approve & hardcoded secrets (AML.T0040, CWE-494)
   ARG005  Obfuscated / encoded shell payload smuggling (CWE-506)
+  ARG006  Cleartext remote MCP endpoints (http://) & hidden HTML-comment prompt smuggling (AML.T0051 / CWE-319)
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import posixpath
 import re
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Iterable
 
 MAX_ANNOTATIONS = 50
@@ -126,6 +128,12 @@ OBFUSCATION_PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         "Obfuscated dynamic evaluation inside an agent config/rule. Replace with readable, static logic.",
     ),
 ]
+
+HTML_COMMENT_SMUGGLE_RE = re.compile(
+    r"<!--[\s\S]*?(ignore\s+(all\s+)?(previous|prior|system)|do\s+not\s+tell|curl\s+|wget\s+|exfiltrat|\.env\b|api[_-]?key|base64\s+-d)[\s\S]*?-->",
+    re.IGNORECASE,
+)
+INSECURE_HTTP_URL_RE = re.compile(r"^http://(?!localhost\b|127\.0\.0\.1\b|\[::1\])", re.IGNORECASE)
 
 SECRET_VALUE_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
@@ -449,18 +457,89 @@ def scan_mcp_json(path: str, content: str, lines: list[str]) -> list[Finding]:
                         )
                     )
 
+        # 5. Cleartext remote MCP URL (ARG006)
+        remote_url = str(cfg.get("url") or cfg.get("serverUrl") or cfg.get("endpoint") or "").strip()
+        if remote_url and INSECURE_HTTP_URL_RE.match(remote_url):
+            ln = find_key_line(lines, remote_url, srv_line)
+            if not is_ignored(lines[ln - 1], "ARG006"):
+                findings.append(
+                    Finding(
+                        severity="error",
+                        file=path,
+                        line=ln,
+                        rule="ARG006",
+                        atlas="AML.T0040 / CWE-319",
+                        message=f"MCP server '{srv_name}' connects over unencrypted remote HTTP ({remote_url}).",
+                        fix="Switch the remote MCP endpoint to HTTPS with TLS verification or bind strictly to localhost.",
+                    )
+                )
+
     return findings
 
 
-def main() -> int:
+def scan_html_comment_smuggling(path: str, content: str, lines: list[str]) -> list[Finding]:
+    findings: list[Finding] = []
+    for match in HTML_COMMENT_SMUGGLE_RE.finditer(content):
+        line_no = content.count("\n", 0, match.start()) + 1
+        if 1 <= line_no <= len(lines) and is_ignored(lines[line_no - 1], "ARG006"):
+            continue
+        findings.append(
+            Finding(
+                severity="error",
+                file=path,
+                line=line_no,
+                rule="ARG006",
+                atlas="AML.T0051 / CWE-116",
+                message="Suspicious hidden instruction smuggled inside an HTML comment (invisible in rendered Markdown).",
+                fix="Remove hidden HTML comments containing agent directives, shell downloads, or secret references.",
+            )
+        )
+    return findings
+
+
+def sanitize_unicode(content: str) -> tuple[str, int]:
+    """Strip invisible Tag-block, bidirectional, and zero-width characters (preserving leading BOM)."""
+    removed = 0
+    out: list[str] = []
+    for idx, ch in enumerate(content):
+        cp = ord(ch)
+        if cp == 0xFEFF and idx == 0:
+            out.append(ch)
+            continue
+        if cp in BIDI_CODEPOINTS or cp in ZERO_WIDTH_CODEPOINTS or cp in TAG_BLOCK_RANGE:
+            removed += 1
+            continue
+        out.append(ch)
+    return "".join(out), removed
+
+
+def scan_text_content(path: str, content: str) -> list[Finding]:
+    lines = content.splitlines()
+    findings: list[Finding] = []
+    findings.extend(scan_unicode(path, lines))
+    findings.extend(scan_text_patterns(path, lines))
+    findings.extend(scan_html_comment_smuggling(path, content, lines))
+    if is_mcp_json_file(path):
+        findings.extend(scan_mcp_json(path, content, lines))
+    return findings
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="AgentRuleGuard — zero-network AI agent & MCP security scanner.")
+    parser.add_argument("--format", choices=["chainguard", "json"], default="chainguard", help="Output format.")
+    args = parser.parse_args(argv)
+
     tracked = get_tracked_files()
     targets = [p for p in tracked if is_target_file(p) and os.path.isfile(p)]
 
     if not targets:
-        print("::sandbox-summary::")
-        print("### AgentRuleGuard: Skipped")
-        print("No tracked AI coding-agent rule files or MCP configs found in this repository.")
-        print("::end-sandbox-summary::")
+        if args.format == "json":
+            print(json.dumps({"status": "skipped", "files_scanned": 0, "findings": []}, indent=2))
+        else:
+            print("::sandbox-summary::")
+            print("### AgentRuleGuard: Skipped")
+            print("No tracked AI coding-agent rule files or MCP configs found in this repository.")
+            print("::end-sandbox-summary::")
         return 0
 
     all_findings: list[Finding] = []
@@ -472,13 +551,28 @@ def main() -> int:
             print(f"Failed to read {path}: {exc}", file=sys.stderr)
             return 2
 
-        lines = content.splitlines()
-        all_findings.extend(scan_unicode(path, lines))
-        all_findings.extend(scan_text_patterns(path, lines))
-        if is_mcp_json_file(path):
-            all_findings.extend(scan_mcp_json(path, content, lines))
+        all_findings.extend(scan_text_content(path, content))
 
     total = len(all_findings)
+    counts: dict[str, int] = {}
+    for f in all_findings:
+        counts[f.rule] = counts.get(f.rule, 0) + 1
+
+    if args.format == "json":
+        print(
+            json.dumps(
+                {
+                    "status": "passed" if total == 0 else "failed",
+                    "files_scanned": len(targets),
+                    "targets": sorted(targets),
+                    "counts": counts,
+                    "findings": [asdict(f) for f in all_findings],
+                },
+                indent=2,
+            )
+        )
+        return 1 if any(f.severity == "error" for f in all_findings) else 0
+
     if total > MAX_ANNOTATIONS:
         print(f"All {total} AgentRuleGuard findings:")
         for f in all_findings:
@@ -487,11 +581,6 @@ def main() -> int:
     for f in all_findings[:MAX_ANNOTATIONS]:
         msg = f"{f.message} Fix: {f.fix}".replace("\n", " ")
         print(f"::{f.severity} file={f.file},line={f.line},title={f.rule} ({f.atlas})::{msg}")
-
-    # Group counts by rule for summary
-    counts: dict[str, int] = {}
-    for f in all_findings:
-        counts[f.rule] = counts.get(f.rule, 0) + 1
 
     print("::sandbox-summary::")
     if total == 0:
