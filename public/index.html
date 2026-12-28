@@ -1160,7 +1160,7 @@ checks:
 
   <script>
     // ==============================================================
-    // 60FPS CINEMATIC CHESS MOTION BACKGROUND (Gliding Staunton Pieces)
+    // 60FPS CINEMATIC "THE KING" MOTION BACKGROUND (100% Sculpted Kings)
     // ==============================================================
     const canvas = document.getElementById("motionCanvas");
     const ctx = canvas.getContext("2d");
@@ -1176,170 +1176,101 @@ checks:
     window.addEventListener("resize", resizeCanvas);
     resizeCanvas();
 
-    // Sculpted Staunton silhouette painters (original vector paths drawn cleanly at any scale)
-    function drawStauntonPiece(type, x, y, size, fill, stroke, glow) {
+    // Museum-grade sculpted Staunton Chess King silhouette with crown cross, collar & pedestal
+    function drawStauntonKing(x, y, size, fill, stroke, rim, glow, tilt = 0) {
       ctx.save();
       ctx.translate(x, y);
-      const s = size / 48;
+      if (tilt) ctx.rotate(tilt);
+      const s = size / 64;
       ctx.scale(s, s);
-      ctx.translate(-24, -24);
+      ctx.translate(-32, -32);
 
       if (glow) {
         ctx.shadowColor = glow;
-        ctx.shadowBlur = 18;
+        ctx.shadowBlur = 24;
       }
+
       ctx.fillStyle = fill;
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.65;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
 
-      // Common pedestal base
+      // Crown cross finial
       ctx.beginPath();
-      ctx.roundRect(11, 38, 26, 5, 2.5);
+      ctx.moveTo(32, 3);
+      ctx.lineTo(32, 14);
+      ctx.moveTo(26.5, 8);
+      ctx.lineTo(37.5, 8);
+      ctx.lineWidth = 3.1;
+      ctx.stroke();
+
+      ctx.lineWidth = 1.65;
+
+      // Sculpted crown orb & fluted imperial body
+      ctx.beginPath();
+      ctx.moveTo(21, 44);
+      ctx.bezierCurveTo(18, 34, 15, 25, 21, 18.5);
+      ctx.quadraticCurveTo(26, 14.5, 32, 14.5);
+      ctx.quadraticCurveTo(38, 14.5, 43, 18.5);
+      ctx.bezierCurveTo(49, 25, 46, 34, 43, 44);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      ctx.beginPath();
-      ctx.roundRect(14, 33, 20, 4, 2);
-      ctx.fill();
-      ctx.stroke();
-
-      if (type === "king") {
-        // Cross
+      // Subtle inner vertical fluting / specular highlight line
+      if (rim) {
         ctx.beginPath();
-        ctx.moveTo(24, 3); ctx.lineTo(24, 12);
-        ctx.moveTo(19.5, 7.5); ctx.lineTo(28.5, 7.5);
-        ctx.lineWidth = 2.6;
+        ctx.moveTo(32, 17);
+        ctx.lineTo(32, 42);
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.1;
         ctx.stroke();
-        ctx.lineWidth = 1.6;
-        // Crown body
-        ctx.beginPath();
-        ctx.moveTo(16, 33);
-        ctx.bezierCurveTo(13, 25, 11, 18, 17, 14);
-        ctx.quadraticCurveTo(24, 11, 31, 14);
-        ctx.bezierCurveTo(37, 18, 35, 25, 32, 33);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (type === "queen") {
-        // Coronet points & pearls
-        ctx.beginPath();
-        ctx.moveTo(16, 33);
-        ctx.lineTo(10, 14);
-        ctx.lineTo(17, 21);
-        ctx.lineTo(24, 10);
-        ctx.lineTo(31, 21);
-        ctx.lineTo(38, 14);
-        ctx.lineTo(32, 33);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        [[10, 12.5], [24, 8.5], [38, 12.5]].forEach(([px, py]) => {
-          ctx.beginPath();
-          ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        });
-      } else if (type === "rook") {
-        // Battlements + tower
-        ctx.beginPath();
-        ctx.moveTo(16, 33);
-        ctx.lineTo(15, 17);
-        ctx.lineTo(13, 17);
-        ctx.lineTo(13, 10);
-        ctx.lineTo(18, 10);
-        ctx.lineTo(18, 13.5);
-        ctx.lineTo(21.5, 13.5);
-        ctx.lineTo(21.5, 10);
-        ctx.lineTo(26.5, 10);
-        ctx.lineTo(26.5, 13.5);
-        ctx.lineTo(30, 13.5);
-        ctx.lineTo(30, 10);
-        ctx.lineTo(35, 10);
-        ctx.lineTo(35, 17);
-        ctx.lineTo(33, 17);
-        ctx.lineTo(32, 33);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else if (type === "knight") {
-        // Sculpted horse profile
-        ctx.beginPath();
-        ctx.moveTo(15, 33);
-        ctx.bezierCurveTo(15, 24, 18, 20, 21, 18);
-        ctx.lineTo(14, 21);
-        ctx.quadraticCurveTo(11, 19, 13, 15);
-        ctx.lineTo(20, 9);
-        ctx.lineTo(22, 6);
-        ctx.lineTo(25, 9);
-        ctx.bezierCurveTo(33, 11, 35, 21, 32, 33);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        // Bishop mitre
-        ctx.beginPath();
-        ctx.arc(24, 8, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(16, 33);
-        ctx.bezierCurveTo(14, 24, 16, 15, 24, 11);
-        ctx.bezierCurveTo(32, 15, 34, 24, 32, 33);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(21, 18); ctx.lineTo(27, 23);
-        ctx.stroke();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.65;
       }
+
+      // Upper collar ring
+      ctx.beginPath();
+      ctx.roundRect(19, 44, 26, 4.5, 2.25);
+      ctx.fill();
+      ctx.stroke();
+
+      // Lower tiered pedestal base
+      ctx.beginPath();
+      ctx.roundRect(15, 49.5, 34, 5.5, 2.75);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.roundRect(12, 56, 40, 4.5, 2.25);
+      ctx.fill();
+      ctx.stroke();
+
       ctx.restore();
     }
 
-    // Animated chess actors gliding smoothly across board coordinates
-    const chessActors = [
-      { type: "king",   side: "dark",  col: 2, row: 1, tCol: 3, tRow: 2, prog: 0.15, speed: 0.0022 },
-      { type: "queen",  side: "red",   col: 6, row: 2, tCol: 4, tRow: 4, prog: 0.45, speed: 0.0026 },
-      { type: "knight", side: "dark",  col: 1, row: 4, tCol: 3, tRow: 5, prog: 0.72, speed: 0.0029 },
-      { type: "rook",   side: "light", col: 7, row: 5, tCol: 7, tRow: 1, prog: 0.30, speed: 0.0024 },
-      { type: "bishop", side: "red",   col: 5, row: 6, tCol: 2, tRow: 3, prog: 0.60, speed: 0.0025 },
-      { type: "queen",  side: "dark",  col: 8, row: 2, tCol: 5, tRow: 5, prog: 0.05, speed: 0.0021 }
+    // Exclusively Chess Kings gliding across legal 1-square King moves at layered depths
+    const kingActors = [
+      { side: "red",   depth: 1.12, col: 2, row: 1, tCol: 3, tRow: 2, prog: 0.12, speed: 0.0020 },
+      { side: "dark",  depth: 0.96, col: 7, row: 1, tCol: 6, tRow: 2, prog: 0.48, speed: 0.0018 },
+      { side: "light", depth: 0.88, col: 1, row: 4, tCol: 2, tRow: 5, prog: 0.74, speed: 0.0021 },
+      { side: "red",   depth: 1.02, col: 8, row: 4, tCol: 7, tRow: 5, prog: 0.30, speed: 0.0019 },
+      { side: "dark",  depth: 1.18, col: 5, row: 5, tCol: 4, tRow: 4, prog: 0.62, speed: 0.0017 },
+      { side: "light", depth: 0.82, col: 4, row: 1, tCol: 5, tRow: 2, prog: 0.88, speed: 0.0022 },
+      { side: "dark",  depth: 0.92, col: 9, row: 2, tCol: 8, tRow: 3, prog: 0.22, speed: 0.0019 }
     ];
 
-    function nextLegalMove(actor, cols, rows) {
-      actor.col = actor.tCol;
-      actor.row = actor.tRow;
-      const clamp = (v, max) => Math.max(0, Math.min(max - 1, v));
-      if (actor.type === "rook") {
-        if (Math.random() > 0.5) actor.tCol = Math.floor(Math.random() * cols);
-        else actor.tRow = Math.floor(Math.random() * rows);
-      } else if (actor.type === "bishop") {
-        const d = (Math.random() > 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3));
-        const s = Math.random() > 0.5 ? 1 : -1;
-        actor.tCol = clamp(actor.col + d, cols);
-        actor.tRow = clamp(actor.row + d * s, rows);
-      } else if (actor.type === "knight") {
-        const jumps = [[2,1],[2,-1],[-2,1],[-2,-1],[1,2],[1,-2],[-1,2],[-1,-2]];
-        const valid = jumps
-          .map(([dx, dy]) => [actor.col + dx, actor.row + dy])
-          .filter(([nx, ny]) => nx >= 0 && nx < cols && ny >= 0 && ny < rows);
-        const pick = valid[Math.floor(Math.random() * valid.length)] || [actor.col, actor.row];
-        actor.tCol = pick[0]; actor.tRow = pick[1];
-      } else if (actor.type === "king") {
-        actor.tCol = clamp(actor.col + (Math.floor(Math.random() * 3) - 1), cols);
-        actor.tRow = clamp(actor.row + (Math.floor(Math.random() * 3) - 1), rows);
-      } else {
-        // Queen: straight or diagonal
-        const dir = Math.floor(Math.random() * 3);
-        const step = (Math.random() > 0.5 ? 1 : -1) * (1 + Math.floor(Math.random() * 3));
-        if (dir === 0) actor.tCol = clamp(actor.col + step, cols);
-        else if (dir === 1) actor.tRow = clamp(actor.row + step, rows);
-        else { actor.tCol = clamp(actor.col + step, cols); actor.tRow = clamp(actor.row + step, rows); }
-      }
-      if (actor.tCol === actor.col && actor.tRow === actor.row) {
-        actor.tCol = (actor.col + 1) % cols;
-      }
+    function nextKingMove(king, cols, rows) {
+      king.col = king.tCol;
+      king.row = king.tRow;
+      const dirs = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+      const valid = dirs
+        .map(([dx, dy]) => [king.col + dx, king.row + dy])
+        .filter(([nx, ny]) => nx >= 0 && nx < cols && ny >= 0 && ny < rows);
+      const pick = valid[Math.floor(Math.random() * valid.length)] || [king.col, king.row];
+      king.tCol = pick[0];
+      king.tRow = pick[1];
     }
 
     function easeInOutCubic(x) {
@@ -1347,17 +1278,17 @@ checks:
     }
 
     function drawMotion(t) {
-      const time = t * 0.0004;
+      const time = t * 0.00042;
       const dark = document.documentElement.getAttribute("data-theme") === "dark";
       ctx.clearRect(0, 0, cw, ch);
 
-      const tile = Math.max(88, Math.min(126, Math.floor(cw / 11)));
+      const tile = Math.max(92, Math.min(130, Math.floor(cw / 10)));
       const cols = Math.ceil(cw / tile) + 2;
       const rows = Math.ceil(ch / tile) + 2;
-      const driftX = (Math.sin(time * 0.6) * tile * 0.35);
-      const driftY = (Math.cos(time * 0.45) * tile * 0.25);
+      const driftX = Math.sin(time * 0.55) * tile * 0.34;
+      const driftY = Math.cos(time * 0.42) * tile * 0.24;
 
-      // Subtle architectural chessboard grid
+      // Subtle architectural chessboard squares
       for (let r = -1; r < rows; r++) {
         for (let c = -1; c < cols; c++) {
           if ((r + c) % 2 === 0) {
@@ -1367,70 +1298,71 @@ checks:
         }
       }
 
-      // Soft studio crimson & brass lighting wash
-      const g1 = ctx.createRadialGradient(cw * 0.18, ch * 0.22, 0, cw * 0.18, ch * 0.22, cw * 0.42);
-      g1.addColorStop(0, dark ? "rgba(220, 38, 38, 0.12)" : "rgba(220, 38, 38, 0.065)");
+      // Studio ambient crimson & obsidian-gold washes
+      const g1 = ctx.createRadialGradient(cw * 0.2, ch * 0.2, 0, cw * 0.2, ch * 0.2, cw * 0.44);
+      g1.addColorStop(0, dark ? "rgba(220, 38, 38, 0.13)" : "rgba(220, 38, 38, 0.07)");
       g1.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g1;
       ctx.fillRect(0, 0, cw, ch);
 
-      const g2 = ctx.createRadialGradient(cw * 0.84, ch * 0.72, 0, cw * 0.84, ch * 0.72, cw * 0.42);
-      g2.addColorStop(0, dark ? "rgba(200, 162, 74, 0.09)" : "rgba(200, 162, 74, 0.075)");
+      const g2 = ctx.createRadialGradient(cw * 0.82, ch * 0.74, 0, cw * 0.82, ch * 0.74, cw * 0.44);
+      g2.addColorStop(0, dark ? "rgba(200, 162, 74, 0.09)" : "rgba(200, 162, 74, 0.07)");
       g2.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g2;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Update & draw gliding Staunton chess pieces + legal-move vector trails
-      chessActors.forEach(a => {
-        a.prog += a.speed;
-        if (a.prog >= 1) {
-          a.prog = 0;
-          nextLegalMove(a, Math.max(6, cols - 2), Math.max(5, rows - 2));
+      // Update & draw gliding Chess Kings
+      kingActors.forEach((k, idx) => {
+        k.prog += k.speed;
+        if (k.prog >= 1) {
+          k.prog = 0;
+          nextKingMove(k, Math.max(6, cols - 2), Math.max(5, rows - 2));
         }
-        // Pause briefly at destination square like a real match move
-        const movePhase = Math.min(1, a.prog / 0.68);
+        const movePhase = Math.min(1, k.prog / 0.66);
         const e = easeInOutCubic(movePhase);
 
-        const x0 = (a.col + 0.5) * tile + driftX;
-        const y0 = (a.row + 0.5) * tile + driftY;
-        const x1 = (a.tCol + 0.5) * tile + driftX;
-        const y1 = (a.tRow + 0.5) * tile + driftY;
+        const x0 = (k.col + 0.5) * tile + driftX;
+        const y0 = (k.row + 0.5) * tile + driftY;
+        const x1 = (k.tCol + 0.5) * tile + driftX;
+        const y1 = (k.tRow + 0.5) * tile + driftY;
         const px = x0 + (x1 - x0) * e;
-        const py = y0 + (y1 - y0) * e;
+        const py = y0 + (y1 - y0) * e + Math.sin(time * 2.2 + idx) * 3;
+        const tilt = Math.sin(time * 1.6 + idx * 1.3) * 0.035;
 
-        // Highlight target square softly during move
+        // Target square frame + clean King move vector
         ctx.save();
-        ctx.strokeStyle = a.side === "red"
-          ? (dark ? "rgba(239, 68, 68, 0.24)" : "rgba(220, 38, 38, 0.18)")
-          : (dark ? "rgba(255, 255, 255, 0.11)" : "rgba(11, 11, 13, 0.11)");
+        ctx.strokeStyle = k.side === "red"
+          ? (dark ? "rgba(239, 68, 68, 0.25)" : "rgba(220, 38, 38, 0.19)")
+          : (dark ? "rgba(255, 255, 255, 0.1)" : "rgba(11, 11, 13, 0.1)");
         ctx.lineWidth = 1;
-        ctx.strokeRect(a.tCol * tile + driftX + 6, a.tRow * tile + driftY + 6, tile - 12, tile - 12);
+        ctx.strokeRect(k.tCol * tile + driftX + 7, k.tRow * tile + driftY + 7, tile - 14, tile - 14);
 
-        // Subtle dashed move trajectory line
-        ctx.setLineDash([4, 6]);
+        ctx.setLineDash([3, 6]);
         ctx.beginPath();
         ctx.moveTo(x0, y0);
         ctx.lineTo(x1, y1);
         ctx.stroke();
         ctx.restore();
 
-        // Piece styling (obsidian black, checkmate crimson, or marble ivory)
-        let fill, stroke, glow;
-        if (a.side === "red") {
-          fill = dark ? "rgba(220, 38, 38, 0.28)" : "rgba(220, 38, 38, 0.18)";
-          stroke = dark ? "rgba(248, 113, 113, 0.55)" : "rgba(185, 28, 28, 0.45)";
-          glow = "rgba(220, 38, 38, 0.22)";
-        } else if (a.side === "light") {
-          fill = dark ? "rgba(244, 244, 246, 0.14)" : "rgba(255, 255, 255, 0.72)";
-          stroke = dark ? "rgba(244, 244, 246, 0.34)" : "rgba(11, 11, 13, 0.22)";
+        let fill, stroke, rim, glow;
+        if (k.side === "red") {
+          fill = dark ? "rgba(220, 38, 38, 0.30)" : "rgba(220, 38, 38, 0.19)";
+          stroke = dark ? "rgba(248, 113, 113, 0.58)" : "rgba(185, 28, 28, 0.48)";
+          rim = "rgba(255, 255, 255, 0.22)";
+          glow = "rgba(220, 38, 38, 0.24)";
+        } else if (k.side === "light") {
+          fill = dark ? "rgba(244, 244, 246, 0.13)" : "rgba(255, 255, 255, 0.78)";
+          stroke = dark ? "rgba(244, 244, 246, 0.34)" : "rgba(11, 11, 13, 0.24)";
+          rim = dark ? "rgba(255, 255, 255, 0.22)" : "rgba(255, 255, 255, 0.85)";
           glow = null;
         } else {
-          fill = dark ? "rgba(255, 255, 255, 0.08)" : "rgba(11, 11, 13, 0.14)";
-          stroke = dark ? "rgba(255, 255, 255, 0.26)" : "rgba(11, 11, 13, 0.34)";
+          fill = dark ? "rgba(255, 255, 255, 0.08)" : "rgba(11, 11, 13, 0.15)";
+          stroke = dark ? "rgba(255, 255, 255, 0.28)" : "rgba(11, 11, 13, 0.36)";
+          rim = dark ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.28)";
           glow = null;
         }
 
-        drawStauntonPiece(a.type, px, py, tile * 0.56, fill, stroke, glow);
+        drawStauntonKing(px, py, tile * 0.62 * k.depth, fill, stroke, rim, glow, tilt);
       });
 
       requestAnimationFrame(drawMotion);
