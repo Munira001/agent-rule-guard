@@ -9,17 +9,21 @@ import urllib.request
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler
 
-SCRIPT_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", ".chainguard", "scripts", "agent_rule_guard.py")
-)
+_CANDIDATES = [
+    os.path.join(os.path.dirname(__file__), "_guard_engine.py"),
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".chainguard", "scripts", "agent_rule_guard.py")),
+]
 
 
 def _load_guard():
-    spec = importlib.util.spec_from_file_location("agent_rule_guard", SCRIPT_PATH)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
+    for path in _CANDIDATES:
+        if os.path.isfile(path):
+            spec = importlib.util.spec_from_file_location("agent_rule_guard", path)
+            mod = importlib.util.module_from_spec(spec)
+            assert spec and spec.loader
+            spec.loader.exec_module(mod)
+            return mod
+    raise RuntimeError("agent_rule_guard engine not found")
 
 
 GUARD = _load_guard()
