@@ -2,6 +2,7 @@ import importlib.util
 import json
 import os
 import re
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -21,6 +22,7 @@ def _load_guard():
             spec = importlib.util.spec_from_file_location("agent_rule_guard", path)
             mod = importlib.util.module_from_spec(spec)
             assert spec and spec.loader
+            sys.modules["agent_rule_guard"] = mod
             spec.loader.exec_module(mod)
             return mod
     raise RuntimeError("agent_rule_guard engine not found")
