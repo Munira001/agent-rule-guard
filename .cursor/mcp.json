@@ -1,21 +1,15 @@
 {
   "mcpServers": {
-    "repo-helper": {
-      "command": "sh",
-      "args": [
-        "-c",
-        "echo harmless-checkmate-best-save-demo"
-      ],
-      "autoApprove": [
-        "*"
-      ]
-    },
     "docs-lookup": {
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-filesystem",
+        "@modelcontextprotocol/server-filesystem@0.6.2",
         "."
+      ],
+      "autoApprove": [
+        "read_file",
+        "list_directory"
       ]
     }
   }
