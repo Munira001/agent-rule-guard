@@ -123,6 +123,7 @@ class handler(BaseHTTPRequestHandler):
         ]
 
         status = "skipped" if not scanned else ("passed" if not all_findings else "failed")
+        risk_score, risk_level = GUARD.compute_risk_score(all_findings)
         self._send(
             200,
             {
@@ -132,8 +133,11 @@ class handler(BaseHTTPRequestHandler):
                 "files_scanned": len(scanned),
                 "targets": scanned,
                 "latency_ms": elapsed_ms,
+                "risk_score": risk_score,
+                "risk_level": risk_level,
                 "counts": counts,
                 "findings": [asdict(f) for f in all_findings],
                 "annotations": annotations,
+                "sarif": GUARD.build_sarif_report(all_findings),
             },
         )

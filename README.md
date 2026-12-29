@@ -65,6 +65,8 @@ Run the scanner directly in any git repository:
 python3 .chainguard/scripts/agent_rule_guard.py
 # Or scan only files changed in the current PR/branch:
 python3 .chainguard/scripts/agent_rule_guard.py --changed-only
+# Or emit a GitHub Code Scanning SARIF 2.1.0 report:
+python3 .chainguard/scripts/agent_rule_guard.py --format sarif > agent-rule-guard.sarif
 ```
 
 Run the test suite (clean repo, empty skip path, all 6 attack rules, inline suppressions, `.agentruleguardignore`, `--changed-only`, and cross-repo reuse):

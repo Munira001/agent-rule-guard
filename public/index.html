@@ -1534,7 +1534,11 @@
           <div class="results-box">
             <div class="results-head">
               <span id="resultsHeading">Real-Time Engine Findings</span>
-              <span class="pill-status" id="resultsBadge">READY</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="pill-status" id="riskScoreBadge">RISK 0/100</span>
+                <button class="btn-secondary" id="exportSarifBtn" style="padding:4px 10px;font-size:11px;border-radius:999px">Export SARIF</button>
+                <span class="pill-status" id="resultsBadge">READY</span>
+              </div>
             </div>
             <div class="finding-list" id="findingList">
               <div class="clean-state">
@@ -2203,6 +2207,14 @@ checks:
         if (!resp.ok) throw new Error(data.error || "Scan failed");
         if (sanitize && typeof data.cleaned_content === "string") codeInput.value = data.cleaned_content;
         lastFindings = data.findings || [];
+        window.__lastSarif = data.sarif || null;
+        const riskEl = document.getElementById("riskScoreBadge");
+        if (riskEl) {
+          const rs = typeof data.risk_score === "number" ? data.risk_score : 0;
+          const rl = data.risk_level || "CLEAN";
+          riskEl.classList.toggle("fail", rs > 0);
+          riskEl.textContent = `RISK ${rs}/100 · ${rl}`;
+        }
         updateDock(data.counts || {}, data.status, data.latency_ms);
         renderFindings(
           lastFindings,
@@ -2241,6 +2253,14 @@ checks:
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || "Repo scan failed");
         lastFindings = data.findings || [];
+        window.__lastSarif = data.sarif || null;
+        const riskEl = document.getElementById("riskScoreBadge");
+        if (riskEl) {
+          const rs = typeof data.risk_score === "number" ? data.risk_score : 0;
+          const rl = data.risk_level || "CLEAN";
+          riskEl.classList.toggle("fail", rs > 0);
+          riskEl.textContent = `RISK ${rs}/100 · ${rl}`;
+        }
         updateDock(data.counts || {}, data.status, data.latency_ms);
         if (data.status === "skipped") {
           badge.textContent = "SKIPPED · 0 FILES";
@@ -2415,6 +2435,16 @@ checks:
     });
     document.getElementById("copyDropInBtn").addEventListener("click", () => {
       navigator.clipboard.writeText(document.getElementById("dropInCode").textContent);
+    });
+    document.getElementById("exportSarifBtn").addEventListener("click", () => {
+      if (!window.__lastSarif) return;
+      const blob = new Blob([JSON.stringify(window.__lastSarif, null, 2)], { type: "application/sarif+json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "agent-rule-guard.sarif";
+      a.click();
+      URL.revokeObjectURL(url);
     });
 
     document.querySelectorAll(".swatch").forEach(sw => {

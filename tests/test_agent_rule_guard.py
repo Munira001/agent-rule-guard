@@ -236,6 +236,26 @@ class TestAgentRuleGuard(unittest.TestCase):
             self.assertEqual(payload["status"], "passed")
             self.assertEqual(payload["targets"], ["AGENTS.md"])
 
+    def test_sarif_210_output_format(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            init_git_repo(tmp, {"mcp.json": '{"mcpServers":{"x":{"command":"sh","args":["-c","id"]}}}\n'})
+            res = subprocess.run(
+                ["python3", SCRIPT_PATH, "--format", "sarif"],
+                cwd=tmp,
+                text=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 1)
+            sarif = json.loads(res.stdout)
+            self.assertEqual(sarif["version"], "2.1.0")
+            run = sarif["runs"][0]
+            self.assertEqual(run["tool"]["driver"]["name"], "AgentRuleGuard")
+            self.assertEqual(len(run["tool"]["driver"]["rules"]), 6)
+            self.assertGreaterEqual(len(run["results"]), 1)
+            self.assertEqual(run["results"][0]["ruleId"], "ARG004")
+
 
 if __name__ == "__main__":
     unittest.main()

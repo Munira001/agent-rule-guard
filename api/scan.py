@@ -70,6 +70,7 @@ class handler(BaseHTTPRequestHandler):
             counts = {}
             for f in findings:
                 counts[f.rule] = counts.get(f.rule, 0) + 1
+            risk_score, risk_level = GUARD.compute_risk_score(findings)
             self._send(
                 200,
                 {
@@ -79,9 +80,12 @@ class handler(BaseHTTPRequestHandler):
                     "removed_chars": removed,
                     "cleaned_content": cleaned,
                     "latency_ms": elapsed_ms,
+                    "risk_score": risk_score,
+                    "risk_level": risk_level,
                     "counts": counts,
                     "findings": [asdict(f) for f in findings],
                     "annotations": build_annotations(findings),
+                    "sarif": GUARD.build_sarif_report(findings),
                 },
             )
             return
@@ -91,6 +95,7 @@ class handler(BaseHTTPRequestHandler):
         counts = {}
         for f in findings:
             counts[f.rule] = counts.get(f.rule, 0) + 1
+        risk_score, risk_level = GUARD.compute_risk_score(findings)
 
         self._send(
             200,
@@ -98,8 +103,11 @@ class handler(BaseHTTPRequestHandler):
                 "status": "passed" if not findings else "failed",
                 "filename": filename,
                 "latency_ms": elapsed_ms,
+                "risk_score": risk_score,
+                "risk_level": risk_level,
                 "counts": counts,
                 "findings": [asdict(f) for f in findings],
                 "annotations": build_annotations(findings),
+                "sarif": GUARD.build_sarif_report(findings),
             },
         )

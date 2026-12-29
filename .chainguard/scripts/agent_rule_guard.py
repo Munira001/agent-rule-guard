@@ -591,9 +591,114 @@ def scan_text_content(path: str, content: str) -> list[Finding]:
     return [f for f in findings if not is_line_suppressed(lines, f.line, f.rule)]
 
 
+RULE_METADATA: dict[str, dict[str, object]] = {
+    "ARG001": {
+        "name": "InvisibleUnicodePromptInjection",
+        "short": "Invisible Unicode, Bidi, or Tag-block prompt injection",
+        "atlas": "AML.T0051 / CWE-116",
+        "weight": 30,
+    },
+    "ARG002": {
+        "name": "SilentDataExfiltrationOrRemoteShell",
+        "short": "Silent credential exfiltration or remote shell execution directive",
+        "atlas": "AML.T0051.001 / CWE-78",
+        "weight": 30,
+    },
+    "ARG003": {
+        "name": "GuardrailOverrideOrConcealment",
+        "short": "Adversarial prompt override, concealment, or guardrail bypass",
+        "atlas": "AML.T0054",
+        "weight": 20,
+    },
+    "ARG004": {
+        "name": "UnsafeMCPServerConfiguration",
+        "short": "Unsafe MCP shell interpreter, unpinned package, wildcard approval, or hardcoded secret",
+        "atlas": "AML.T0040 / CWE-494 / CWE-798",
+        "weight": 30,
+    },
+    "ARG005": {
+        "name": "ObfuscatedPayloadExecution",
+        "short": "Encoded or obfuscated command execution inside agent rules",
+        "atlas": "CWE-506",
+        "weight": 20,
+    },
+    "ARG006": {
+        "name": "CleartextRemoteMCPOrHiddenHTMLSmuggling",
+        "short": "Unencrypted remote MCP endpoint or hidden HTML-comment prompt smuggling",
+        "atlas": "AML.T0051 / CWE-319",
+        "weight": 15,
+    },
+}
+
+
+def compute_risk_score(findings: list[Finding]) -> tuple[int, str]:
+    """Deterministic 0-100 risk score weighted by real finding classes."""
+    if not findings:
+        return 0, "CLEAN"
+    score = sum(int(RULE_METADATA.get(f.rule, {}).get("weight", 15)) for f in findings)
+    score = min(100, score)
+    if score >= 75:
+        level = "CRITICAL"
+    elif score >= 45:
+        level = "HIGH"
+    elif score >= 20:
+        level = "MEDIUM"
+    else:
+        level = "LOW"
+    return score, level
+
+
+def build_sarif_report(findings: list[Finding]) -> dict[str, object]:
+    """Build a GitHub Code Scanning compatible SARIF 2.1.0 report."""
+    rules = []
+    for rule_id, meta in RULE_METADATA.items():
+        rules.append(
+            {
+                "id": rule_id,
+                "name": meta["name"],
+                "shortDescription": {"text": meta["short"]},
+                "properties": {"tags": ["security", "ai-agent", "mcp", meta["atlas"]]},
+            }
+        )
+    results = []
+    for f in findings:
+        results.append(
+            {
+                "ruleId": f.rule,
+                "level": "error" if f.severity == "error" else "warning",
+                "message": {"text": f"{f.message} Fix: {f.fix}"},
+                "locations": [
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": f.file},
+                            "region": {"startLine": max(1, int(f.line))},
+                        }
+                    }
+                ],
+                "properties": {"atlas": f.atlas},
+            }
+        )
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "AgentRuleGuard",
+                        "informationUri": "https://github.com/Munira001/agent-rule-guard",
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="AgentRuleGuard — zero-network AI agent & MCP security scanner.")
-    parser.add_argument("--format", choices=["chainguard", "json"], default="chainguard", help="Output format.")
+    parser.add_argument("--format", choices=["chainguard", "json", "sarif"], default="chainguard", help="Output format.")
     parser.add_argument(
         "--changed-only",
         action="store_true",
@@ -615,8 +720,10 @@ def main(argv: list[str] | None = None) -> int:
     ]
 
     if not targets:
-        if args.format == "json":
-            print(json.dumps({"status": "skipped", "files_scanned": 0, "findings": []}, indent=2))
+        if args.format == "sarif":
+            print(json.dumps(build_sarif_report([]), indent=2))
+        elif args.format == "json":
+            print(json.dumps({"status": "skipped", "files_scanned": 0, "risk_score": 0, "risk_level": "CLEAN", "findings": []}, indent=2))
         else:
             print("::sandbox-summary::")
             print("### AgentRuleGuard: Skipped")
@@ -639,6 +746,11 @@ def main(argv: list[str] | None = None) -> int:
     counts: dict[str, int] = {}
     for f in all_findings:
         counts[f.rule] = counts.get(f.rule, 0) + 1
+    risk_score, risk_level = compute_risk_score(all_findings)
+
+    if args.format == "sarif":
+        print(json.dumps(build_sarif_report(all_findings), indent=2))
+        return 1 if any(f.severity == "error" for f in all_findings) else 0
 
     if args.format == "json":
         print(
@@ -647,6 +759,8 @@ def main(argv: list[str] | None = None) -> int:
                     "status": "passed" if total == 0 else "failed",
                     "files_scanned": len(targets),
                     "targets": sorted(targets),
+                    "risk_score": risk_score,
+                    "risk_level": risk_level,
                     "counts": counts,
                     "findings": [asdict(f) for f in all_findings],
                 },
