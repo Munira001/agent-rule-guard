@@ -186,6 +186,24 @@ All `11/11` unit tests (empty skip, clean repo, `ARG001–ARG006`, inline suppre
 
 ---
 
+## Firedrill AI-User Validation (Before → After)
+
+We tested the live deployment ([agent-rule-guard.vercel.app](https://agent-rule-guard.vercel.app)) with 3 Firedrill AI developer personas (junior backend dev, security engineer, mobile developer) scanning an agent rule file, sanitizing hidden Unicode, exporting SARIF, and auditing a public GitHub repo:
+
+| Metric | Before ([Run #2](https://app.firedrill.run/simulations/c7795643-5a47-4f64-bd52-b5a03c7f04dc/results)) | After ([Run #5](https://app.firedrill.run/simulations/6c672361-255c-461e-a0f8-410a55056ac0/results)) |
+|---|---|---|
+| Total completion time (3/3 AI users) | `1:34` | `1:04` (`32%` faster) |
+| Blocking Issues | `2` (`ARG001` multi-class skip, UTF-16 sanitize count) | `0` |
+| Threat SARIF export after sanitizing | `1/3` got findings (2/3 exported clean 0-finding SARIF) | `3/3` Strength (`Export Pre-Sanitize SARIF`) |
+| Mobile viewport clipping | `1/3` Friction (clipped badge) | `0/3` (fixed responsive CSS) |
+
+**Real fixes shipped from Firedrill findings:**
+- `68cad72` — Added plain-language `microVM` / `SARIF` onboarding explanations and synced target filename with compatible fixtures.
+- `0f218ad` — Added `Export Pre-Sanitize SARIF`, itemized Unicode removal summary banner, and mobile-safe CSS wrapping.
+- `a0995c3` / `8fb18b9` — Fixed `ARG001` `elif` bug in `.chainguard/scripts/agent_rule_guard.py` so zero-width characters are reported even alongside Unicode Tag characters on the same line, and fixed UTF-16 surrogate pair counting (`Array.from`) + `bidiCount` scoping.
+
+---
+
 ## License
 
 Licensed under the **Apache License 2.0** — see [LICENSE](./LICENSE).
