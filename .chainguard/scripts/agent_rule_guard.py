@@ -333,7 +333,7 @@ def scan_unicode(path: str, lines: list[str]) -> list[Finding]:
                     fix="Strip all U+E0000..U+E007F Unicode Tag characters so only visible ASCII/UTF-8 instructions remain.",
                 )
             )
-        elif bidi:
+        if bidi:
             cps = ", ".join(f"U+{c:04X}" for c in sorted(set(bidi))[:5])
             findings.append(
                 Finding(
@@ -346,7 +346,7 @@ def scan_unicode(path: str, lines: list[str]) -> list[Finding]:
                     fix="Remove all bidirectional control characters (U+202A..U+202E, U+2066..U+2069) from this line.",
                 )
             )
-        elif zw:
+        if zw:
             cps = ", ".join(f"U+{c:04X}" for c in sorted(set(zw))[:5])
             findings.append(
                 Finding(

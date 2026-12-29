@@ -1672,11 +1672,12 @@
               <span id="resultsHeading">Real-Time Engine Findings</span>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <span class="pill-status" id="riskScoreBadge">RISK 0/100</span>
-                <button class="btn-secondary" id="exportSarifBtn" style="padding:4px 10px;font-size:11px;border-radius:999px">Export SARIF</button>
                 <button class="btn-secondary" id="exportDirtySarifBtn" style="display:none;padding:4px 10px;font-size:11px;border-radius:999px">Export Pre-Sanitize SARIF</button>
+                <button class="btn-secondary" id="exportSarifBtn" style="padding:4px 10px;font-size:11px;border-radius:999px">Export SARIF</button>
                 <span class="pill-status" id="resultsBadge">READY</span>
               </div>
             </div>
+            <div style="padding:6px 14px 0;font-size:11px;color:var(--muted)">Web playground calls <code>/api/scan</code> (live Python API); the Chainguard CI Check runs 100% offline inside a zero-network microVM.</div>
             <div class="sanitize-banner" id="sanitizeBanner" role="status" aria-live="polite"></div>
             <div class="finding-list" id="findingList">
               <div class="clean-state">
@@ -2438,11 +2439,14 @@ chainctl develop init</div>
         if (!resp.ok) throw new Error(data.error || "Scan failed");
         if (sanitize && typeof data.cleaned_content === "string") {
           codeInput.value = data.cleaned_content;
-          const totalRemoved = rawBefore.length - data.cleaned_content.length;
+          const totalRemoved = Array.from(rawBefore).length - Array.from(data.cleaned_content).length;
           if (sanitizeBanner) {
             sanitizeBanner.style.display = "block";
+            const bidiNote = bidiCount > 0
+              ? ` <br/><span style="opacity:0.85">Note: stripping Bidi override (U+202E) exposes any reversed payload text in raw character order (e.g. <code>etirw</code>) — review and delete suspicious words before committing.</span>`
+              : "";
             sanitizeBanner.innerHTML = totalRemoved > 0
-              ? `<strong>Sanitized ${totalRemoved} hidden character${totalRemoved > 1 ? "s" : ""}:</strong> ${removedParts.length ? removedParts.join(", ") : "invisible control characters removed"}.`
+              ? `<strong>Sanitized ${totalRemoved} hidden character${totalRemoved > 1 ? "s" : ""}:</strong> ${removedParts.length ? removedParts.join(", ") : "invisible control characters removed"}.${bidiNote}`
               : `<strong>Already clean:</strong> No hidden Unicode characters needed removal.`;
           }
         } else if (sanitizeBanner) {
@@ -2457,12 +2461,12 @@ chainctl develop init</div>
         if (exportSarifBtn) {
           exportSarifBtn.textContent = lastFindings.length > 0
             ? `Export SARIF (${lastFindings.length} finding${lastFindings.length > 1 ? "s" : ""})`
-            : "Export SARIF (0 · Clean)";
+            : "Export Clean SARIF (0)";
         }
         if (exportDirtySarifBtn) {
           if (lastFindings.length === 0 && window.__lastDirtySarif) {
             exportDirtySarifBtn.style.display = "inline-flex";
-            exportDirtySarifBtn.textContent = `Export Pre-Sanitize SARIF (${window.__lastDirtyCount})`;
+            exportDirtySarifBtn.textContent = `Export Pre-Sanitize SARIF (${window.__lastDirtyCount} findings)`;
           } else {
             exportDirtySarifBtn.style.display = "none";
           }
