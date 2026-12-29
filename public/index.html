@@ -2413,8 +2413,8 @@ chainctl develop init</div>
       const exportSarifBtn = document.getElementById("exportSarifBtn");
       const exportDirtySarifBtn = document.getElementById("exportDirtySarifBtn");
       let removedParts = [];
+      let tagCount = 0, zwCount = 0, bidiCount = 0;
       if (sanitize) {
-        let tagCount = 0, zwCount = 0, bidiCount = 0;
         for (const ch of rawBefore) {
           const cp = ch.codePointAt(0);
           if (cp >= 0xE0000 && cp <= 0xE007F) tagCount++;
