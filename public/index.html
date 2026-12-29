@@ -770,6 +770,41 @@
     @media (max-width: 920px) {
       .split-grid { grid-template-columns: 1fr; }
     }
+    .split-grid > *, .results-box, .finding-list, .code-input {
+      min-width: 0;
+      max-width: 100%;
+      box-sizing: border-box;
+    }
+    .results-head {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .results-head > div {
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+    .sanitize-banner {
+      margin: 10px 14px 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: var(--ink);
+      font-size: 12px;
+      line-height: 1.45;
+      display: none;
+    }
+    @media (max-width: 640px) {
+      body { overflow-x: hidden; }
+      .workbench, .panel, .split-grid, .results-box, .editor-bar, .repo-bar {
+        max-width: 100%;
+        min-width: 0;
+      }
+      .file-select, .repo-input { width: 100%; max-width: 100%; }
+      .action-group { width: 100%; flex-wrap: wrap; }
+      .code-input { white-space: pre-wrap; word-break: break-word; overflow-x: hidden; }
+      .pill-status { white-space: normal; word-break: break-word; }
+    }
 
     .editor-bar {
       display: flex;
@@ -1635,12 +1670,14 @@
           <div class="results-box">
             <div class="results-head">
               <span id="resultsHeading">Real-Time Engine Findings</span>
-              <div style="display:flex;align-items:center;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <span class="pill-status" id="riskScoreBadge">RISK 0/100</span>
                 <button class="btn-secondary" id="exportSarifBtn" style="padding:4px 10px;font-size:11px;border-radius:999px">Export SARIF</button>
+                <button class="btn-secondary" id="exportDirtySarifBtn" style="display:none;padding:4px 10px;font-size:11px;border-radius:999px">Export Pre-Sanitize SARIF</button>
                 <span class="pill-status" id="resultsBadge">READY</span>
               </div>
             </div>
+            <div class="sanitize-banner" id="sanitizeBanner" role="status" aria-live="polite"></div>
             <div class="finding-list" id="findingList">
               <div class="clean-state">
                 <strong>Press Run Check</strong>
@@ -1791,7 +1828,7 @@ checks:
         </span>
         Run 30s Live Audit
       </button>
-      <div class="mt-kb-status" id="kbStatus">Click any keycap below or press keys on your keyboard — live Python API wired.</div>
+      <div class="mt-kb-status" id="kbStatus">Click any keycap below or press keys on your keyboard — web playground calls a live Python API; the Chainguard CI Check runs 100% offline with zero network.</div>
 
       <div class="mt-keyboard" role="group" aria-label="Interactive keyboard shortcuts">
         <div class="mt-kb-row">
@@ -2370,21 +2407,66 @@ chainctl develop init</div>
     async function runFileScan(sanitize = false) {
       const btn = document.getElementById("dockRunBtn");
       btn.classList.add("scanning");
+      const rawBefore = codeInput.value;
+      const sanitizeBanner = document.getElementById("sanitizeBanner");
+      const exportSarifBtn = document.getElementById("exportSarifBtn");
+      const exportDirtySarifBtn = document.getElementById("exportDirtySarifBtn");
+      let removedParts = [];
+      if (sanitize) {
+        let tagCount = 0, zwCount = 0, bidiCount = 0;
+        for (const ch of rawBefore) {
+          const cp = ch.codePointAt(0);
+          if (cp >= 0xE0000 && cp <= 0xE007F) tagCount++;
+          else if ([0x200B, 0x200C, 0x200D, 0xFEFF, 0x2060].includes(cp)) zwCount++;
+          else if ((cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2066 && cp <= 0x2069)) bidiCount++;
+        }
+        if (tagCount) removedParts.push(`${tagCount} Unicode Tag char${tagCount > 1 ? "s" : ""} (U+E0000–U+E007F)`);
+        if (zwCount) removedParts.push(`${zwCount} Zero-Width char${zwCount > 1 ? "s" : ""} (U+200B/200C/200D)`);
+        if (bidiCount) removedParts.push(`${bidiCount} Bidi Override char${bidiCount > 1 ? "s" : ""} (U+202E)`);
+      }
       try {
         const resp = await fetch("/api/scan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             filename: filenameSelect.value,
-            content: codeInput.value,
+            content: rawBefore,
             sanitize
           })
         });
         const data = await resp.json();
         if (!resp.ok) throw new Error(data.error || "Scan failed");
-        if (sanitize && typeof data.cleaned_content === "string") codeInput.value = data.cleaned_content;
+        if (sanitize && typeof data.cleaned_content === "string") {
+          codeInput.value = data.cleaned_content;
+          const totalRemoved = rawBefore.length - data.cleaned_content.length;
+          if (sanitizeBanner) {
+            sanitizeBanner.style.display = "block";
+            sanitizeBanner.innerHTML = totalRemoved > 0
+              ? `<strong>Sanitized ${totalRemoved} hidden character${totalRemoved > 1 ? "s" : ""}:</strong> ${removedParts.length ? removedParts.join(", ") : "invisible control characters removed"}.`
+              : `<strong>Already clean:</strong> No hidden Unicode characters needed removal.`;
+          }
+        } else if (sanitizeBanner) {
+          sanitizeBanner.style.display = "none";
+        }
         lastFindings = data.findings || [];
         window.__lastSarif = data.sarif || null;
+        if (lastFindings.length > 0 && data.sarif) {
+          window.__lastDirtySarif = data.sarif;
+          window.__lastDirtyCount = lastFindings.length;
+        }
+        if (exportSarifBtn) {
+          exportSarifBtn.textContent = lastFindings.length > 0
+            ? `Export SARIF (${lastFindings.length} finding${lastFindings.length > 1 ? "s" : ""})`
+            : "Export SARIF (0 · Clean)";
+        }
+        if (exportDirtySarifBtn) {
+          if (lastFindings.length === 0 && window.__lastDirtySarif) {
+            exportDirtySarifBtn.style.display = "inline-flex";
+            exportDirtySarifBtn.textContent = `Export Pre-Sanitize SARIF (${window.__lastDirtyCount})`;
+          } else {
+            exportDirtySarifBtn.style.display = "none";
+          }
+        }
         const rs = typeof data.risk_score === "number" ? data.risk_score : 0;
         const rl = data.risk_level || "CLEAN";
         ["riskScoreBadge", "repoRiskBadge"].forEach(id => {
@@ -2619,17 +2701,23 @@ chainctl develop init</div>
     document.getElementById("copyDropInBtn").addEventListener("click", () => {
       navigator.clipboard.writeText(document.getElementById("dropInCode").textContent);
     });
-    function downloadLastSarif() {
-      if (!window.__lastSarif) return;
-      const blob = new Blob([JSON.stringify(window.__lastSarif, null, 2)], { type: "application/sarif+json" });
+    function downloadSarifObj(sarifObj, filename) {
+      if (!sarifObj) return;
+      const blob = new Blob([JSON.stringify(sarifObj, null, 2)], { type: "application/sarif+json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "agent-rule-guard.sarif";
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
     }
+    function downloadLastSarif() {
+      downloadSarifObj(window.__lastSarif, "agent-rule-guard.sarif");
+    }
     document.getElementById("exportSarifBtn").addEventListener("click", downloadLastSarif);
+    document.getElementById("exportDirtySarifBtn").addEventListener("click", () => {
+      downloadSarifObj(window.__lastDirtySarif, "agent-rule-guard-findings.sarif");
+    });
     document.getElementById("exportRepoSarifBtn").addEventListener("click", downloadLastSarif);
 
     document.querySelectorAll(".swatch").forEach(sw => {
