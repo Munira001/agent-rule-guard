@@ -107,9 +107,9 @@ ok: the document lowers
 
 | Category | Matched Tracked Files |
 |---|---|
-| **AI Coding-Agent Rules** | `.cursorrules`, `.windsurfrules`, `.clinerules`, `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, `GEMINI.md`, `COPILOT.md`, `.github/copilot-instructions.md` |
-| **Agent Directories** | `.cursor/rules/*`, `.claude/*`, `.github/instructions/*`, `.github/agents/*`, `.agents/*`, `.windsurf/rules/*`, `.roo/*` |
-| **MCP Configurations** | `mcp.json`, `.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, and any tracked `*mcp*.json` |
+| **AI Coding-Agent Rules** | `.cursorrules`, `.windsurfrules`, `.clinerules`, `.roorules`, `.rules` (Zed), `.aider.conf.yml`, `CONVENTIONS.md` (Aider), `CLAUDE.md`, `AGENTS.md`, `SKILL.md`, `GEMINI.md`, `COPILOT.md`, `.github/copilot-instructions.md` |
+| **Agent Directories** | `.devin/*` (Devin), `.agents/*`, `.codex/*` (OpenAI Codex), `.cursor/rules/*`, `.claude/*`, `.github/instructions/*`, `.github/agents/*`, `.windsurf/*`, `.cline/*`, `.roo/*`, `.amazonq/*` (Amazon Q), `.junie/*` (JetBrains Junie), `.continue/*` (Continue), `.kilocode/*` (Kilo Code) |
+| **MCP Configurations** | `mcp.json`, `.mcp.json`, `claude_desktop_config.json`, `.cursor/mcp.json`, `.vscode/mcp.json`, and any tracked `*mcp*.json` |
 
 If a repository contains none of these files, `AgentRuleGuard` prints a clean skipped summary and exits `0`.
 
